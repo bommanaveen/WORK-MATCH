@@ -1,0 +1,7 @@
+/* src/components/Button.css */
+/* Styles inherited from global button classes or extended here */
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none !important;
+}

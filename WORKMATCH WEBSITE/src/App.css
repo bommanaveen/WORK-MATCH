@@ -1,0 +1,27 @@
+/* src/App.css - Application Root Layout */
+.app-root {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  width: 100%;
+  background-color: #f8fafc;
+  overflow: hidden;
+}
+
+.app-body {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Public website scrollable body */
+.public-app-body {
+  overflow-y: auto;
+}
+
+/* Portal pages non-scrollable body (scrolling is handled inside PortalLayout) */
+.portal-app-body {
+  overflow: hidden;
+}
+

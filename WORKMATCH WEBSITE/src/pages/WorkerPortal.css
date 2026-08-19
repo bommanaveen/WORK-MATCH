@@ -1,0 +1,275 @@
+/* src/pages/WorkerPortal.css */
+
+.worker-portal-page {
+  background-color: #f4f7f9;
+  min-height: 100vh;
+  padding-bottom: 90px;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  color: #1e293b;
+}
+
+/* Worker Header Banner */
+.worker-header {
+  background: linear-gradient(135deg, #032534 0%, #004d61 100%);
+  color: #ffffff;
+  padding: 24px 20px;
+  border-bottom-left-radius: 24px;
+  border-bottom-right-radius: 24px;
+  box-shadow: 0 6px 20px rgba(0, 77, 97, 0.25);
+}
+
+.worker-header-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.worker-title-area h1 {
+  font-size: 1.75rem;
+  font-weight: 800;
+  color: #ffffff;
+  margin: 0 0 4px 0;
+  letter-spacing: -0.5px;
+}
+
+.worker-subtitle {
+  font-size: 0.88rem;
+  color: #94a3b8;
+  margin: 0;
+}
+
+/* Online/Offline Status Toggle */
+.status-toggle-badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  padding: 8px 16px;
+  border-radius: 30px;
+  color: #ffffff;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.status-toggle-badge.online {
+  background: rgba(16, 185, 129, 0.2);
+  border-color: #10b981;
+  color: #34d399;
+}
+
+.status-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 8px #10b981;
+}
+
+/* Dashboard Stats Grid */
+.worker-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.worker-stat-card {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 16px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: #ffffff;
+}
+
+.stat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #94a3b8;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.stat-value {
+  font-size: 1.4rem;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.stat-trend {
+  font-size: 0.72rem;
+  color: #34d399;
+  font-weight: 600;
+}
+
+/* Portal Body */
+.worker-body {
+  width: 100%;
+  padding: 24px 0;
+}
+
+.portal-section {
+  margin-bottom: 28px;
+}
+
+.portal-section-title {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #0f172a;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* Worker Job/Booking Card */
+.worker-card-item {
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
+  border: 1px solid #f1f5f9;
+  margin-bottom: 16px;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.worker-card-item:hover {
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.07);
+}
+
+.worker-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 12px;
+}
+
+.job-title-text {
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: #0f172a;
+  margin: 0 0 2px 0;
+}
+
+.customer-name-subtext {
+  font-size: 0.82rem;
+  color: #64748b;
+  margin: 0;
+}
+
+.payout-badge-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.payout-amount {
+  font-size: 1.15rem;
+  font-weight: 900;
+  color: #009688;
+}
+
+/* OTP Verify Box in Worker View */
+.worker-otp-verify-box {
+  background: #f0fdf4;
+  border: 1.5px solid #bbf7d0;
+  border-radius: 14px;
+  padding: 14px;
+  margin: 14px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.otp-verify-title {
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: #166534;
+  margin: 0 0 2px 0;
+}
+
+.otp-verify-sub {
+  font-size: 0.75rem;
+  color: #15803d;
+  margin: 0;
+}
+
+.otp-input-control {
+  width: 100px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1.5px solid #86efac;
+  font-size: 1rem;
+  font-weight: 800;
+  text-align: center;
+  letter-spacing: 3px;
+  outline: none;
+  background: #ffffff;
+}
+
+.otp-submit-btn {
+  background: #16a34a;
+  color: #ffffff;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-weight: 800;
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.otp-submit-btn:hover {
+  background: #15803d;
+}
+
+/* Action Buttons inside Worker Cards */
+.worker-card-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #f1f5f9;
+}
+
+.btn-worker-action {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 16px;
+  border-radius: 20px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  cursor: pointer;
+  text-decoration: none;
+  transition: all 0.2s ease;
+}
+
+.btn-worker-action:hover {
+  background: #f8fafc;
+  border-color: #009688;
+  color: #009688;
+}
+
+.btn-worker-action.accept {
+  background: #009688;
+  border-color: #009688;
+  color: #ffffff;
+}
+
+.btn-worker-action.accept:hover {
+  background: #00796b;
+}
