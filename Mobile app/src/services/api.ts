@@ -643,4 +643,52 @@ export const apiService = {
       return [];
     }
   },
+
+  // 7. Notifications API
+  fetchNotifications: async () => {
+    if (!djangoOnline) return [];
+    try {
+      const responseData = await fetchWithAuth('/api/notifications/');
+      if (Array.isArray(responseData)) {
+        return responseData;
+      } else if (responseData && Array.isArray(responseData.results)) {
+        return responseData.results;
+      }
+      return [];
+    } catch (error) {
+      console.log('[API] Error fetching notifications from Django:', error);
+      return [];
+    }
+  },
+
+  markAllNotificationsRead: async () => {
+    if (!djangoOnline) return null;
+    try {
+      return await fetchWithAuth('/api/notifications/mark_all_read/', {
+        method: 'POST',
+      });
+    } catch (error) {
+      console.log('[API] Error marking all notifications read:', error);
+      return null;
+    }
+  },
+
+  markNotificationRead: async (id: number) => {
+    if (!djangoOnline) return null;
+    try {
+      return await fetchWithAuth(`/api/notifications/${id}/mark_read/`, {
+        method: 'PATCH',
+      });
+    } catch (error) {
+      try {
+        return await fetchWithAuth(`/api/notifications/${id}/`, {
+          method: 'PATCH',
+          body: { is_read: true },
+        });
+      } catch (err) {
+        console.log('[API] Error marking notification read:', err);
+        return null;
+      }
+    }
+  },
 };

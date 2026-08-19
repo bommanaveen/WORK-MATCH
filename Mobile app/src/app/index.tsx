@@ -672,6 +672,26 @@ export default function HomeScreen() {
         setWalletBalance(bal);
         userStorage.setWalletBalance(bal, latestUserObj.email);
       }
+
+      // 4. Fetch notifications from backend database
+      try {
+        const freshNotifs = await apiService.fetchNotifications();
+        if (freshNotifs && Array.isArray(freshNotifs)) {
+          const mappedNotifs = freshNotifs.map((n: any) => ({
+            id: n.id,
+            title: n.title,
+            message: n.message,
+            read: n.is_read,
+            is_read: n.is_read,
+            type: n.type,
+            time: n.created_at ? new Date(n.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Just now',
+            created_at: n.created_at
+          }));
+          setCustomerNotificationsList(mappedNotifs);
+        }
+      } catch (e) {
+        console.log('[API] Error syncing notifications:', e);
+      }
     } else {
       // Offline fallback: load from local storage or defaults
       const storedUser = userStorage.findUserByEmail(user.email);
@@ -1756,34 +1776,9 @@ export default function HomeScreen() {
           style={styles.heroGradient}
         >
           <View style={styles.heroContent}>
-            {/* Top Action Bar with Notification Bell & Settings Buttons */}
+            {/* Top Action Bar with Greeting */}
             <View style={styles.heroHeaderRow}>
               <Text style={styles.helloText}>Hello, {currentUser?.name || 'Customer'}! 👋</Text>
-              
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                {/* Notification Bell Button */}
-                <TouchableOpacity 
-                  style={styles.heroIconCircle}
-                  onPress={() => setCustomerNotifModalVisible(true)}
-                >
-                  <Ionicons name="notifications-outline" size={20} color="#FFF" />
-                  {customerNotificationsList.some(n => !n.read) && (
-                    <View style={styles.heroNotificationBadge}>
-                      <Text style={{ color: '#FFF', fontSize: 8, fontWeight: 'bold' }}>
-                        {customerNotificationsList.filter(n => !n.read).length}
-                      </Text>
-                    </View>
-                  )}
-                </TouchableOpacity>
-
-                {/* Settings Gear Button */}
-                <TouchableOpacity 
-                  style={styles.heroIconCircle}
-                  onPress={() => setSettingsModalVisible(true)}
-                >
-                  <Ionicons name="settings-outline" size={20} color="#FFF" />
-                </TouchableOpacity>
-              </View>
             </View>
 
             {/* Main Hero Row: Text Left, Mascot Right */}
@@ -3952,8 +3947,15 @@ export default function HomeScreen() {
             {customerNotificationsList.length > 0 && (
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12, paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: '#F0F0F0' }}>
                 <TouchableOpacity 
-                  onPress={() => {
-                    setCustomerNotificationsList(prev => prev.map(n => ({ ...n, read: true })));
+                  onPress={async () => {
+                    setCustomerNotificationsList(prev => prev.map(n => ({ ...n, read: true, is_read: true })));
+                    if (isDjangoOnline()) {
+                      try {
+                        await apiService.markAllNotificationsRead();
+                      } catch (e) {
+                        console.log('Error marking all notifications read:', e);
+                      }
+                    }
                     Alert.alert("Notifications", "All marked as read");
                   }}
                 >
@@ -3986,13 +3988,20 @@ export default function HomeScreen() {
                       paddingVertical: 12,
                       borderBottomWidth: 1,
                       borderBottomColor: '#F0F0F0',
-                      backgroundColor: n.read ? '#FFF' : '#E6F6F6',
+                      backgroundColor: (n.read || n.is_read) ? '#FFF' : '#E6F6F6',
                       paddingHorizontal: 10,
                       borderRadius: 8,
                       marginBottom: 6,
                     }}
-                    onPress={() => {
-                      setCustomerNotificationsList(prev => prev.map(item => item.id === n.id ? { ...item, read: true } : item));
+                    onPress={async () => {
+                      setCustomerNotificationsList(prev => prev.map(item => item.id === n.id ? { ...item, read: true, is_read: true } : item));
+                      if (isDjangoOnline() && n.id && typeof n.id === 'number') {
+                        try {
+                          await apiService.markNotificationRead(n.id);
+                        } catch (e) {
+                          console.log('Error marking notification read:', e);
+                        }
+                      }
                       setCustomerNotifModalVisible(false);
                       if (n.bookingId) {
                         setActiveTab('bookings');
@@ -4839,21 +4848,25 @@ export default function HomeScreen() {
                   onPress={() => setWorkerNotifModalVisible(true)}
                 >
                   <Ionicons name="notifications-outline" size={22} color="#FFF" />
-                  <View style={{
-                    position: 'absolute',
-                    top: 6,
-                    right: 6,
-                    backgroundColor: '#EF4444',
-                    width: 16,
-                    height: 16,
-                    borderRadius: 8,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    borderWidth: 1.5,
-                    borderColor: '#005F66',
-                  }}>
-                    <Text style={{ color: '#FFF', fontSize: 8.5, fontWeight: 'bold' }}>3</Text>
-                  </View>
+                  {customerNotificationsList.some(n => !n.read && !n.is_read) && (
+                    <View style={{
+                      position: 'absolute',
+                      top: 6,
+                      right: 6,
+                      backgroundColor: '#EF4444',
+                      width: 16,
+                      height: 16,
+                      borderRadius: 8,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      borderWidth: 1.5,
+                      borderColor: '#005F66',
+                    }}>
+                      <Text style={{ color: '#FFF', fontSize: 8.5, fontWeight: 'bold' }}>
+                        {customerNotificationsList.filter(n => !n.read && !n.is_read).length}
+                      </Text>
+                    </View>
+                  )}
                 </TouchableOpacity>
               </View>
             </View>
@@ -6081,25 +6094,80 @@ export default function HomeScreen() {
               </TouchableOpacity>
             </View>
 
+            {customerNotificationsList.length > 0 && (
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12, paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: '#F0F0F0' }}>
+                <TouchableOpacity 
+                  onPress={async () => {
+                    setCustomerNotificationsList(prev => prev.map(n => ({ ...n, read: true, is_read: true })));
+                    if (isDjangoOnline()) {
+                      try {
+                        await apiService.markAllNotificationsRead();
+                      } catch (e) {
+                        console.log('Error marking all notifications read:', e);
+                      }
+                    }
+                    Alert.alert("Notifications", "All marked as read");
+                  }}
+                >
+                  <Text style={{ fontSize: 11.5, color: '#008B94', fontWeight: 'bold' }}>Mark all as read</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity 
+                  onPress={() => {
+                    setCustomerNotificationsList([]);
+                    Alert.alert("Cleared", "All notifications cleared.");
+                  }}
+                >
+                  <Text style={{ fontSize: 11.5, color: '#EF4444', fontWeight: 'bold' }}>Clear all</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+
             <ScrollView showsVerticalScrollIndicator={false}>
-              {[
-                { title: 'New Job Assigned', desc: 'Ceiling Fan Installation in Anna Nagar scheduled for 10:00 AM.', time: '10 mins ago', icon: 'briefcase' },
-                { title: 'Payout Credit Complete', desc: '₹1,800 successfully credited to your bank account.', time: '2 hours ago', icon: 'wallet' },
-                { title: 'New 5-Star Review!', desc: 'Priya Sharma left a 5.0 rating: "Excellent installation!"', time: '1 day ago', icon: 'star' },
-              ].map((n, idx) => (
-                <View key={idx} style={{ flexDirection: 'row', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#F0F0F0' }}>
-                  <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: '#E6F6F6', alignItems: 'center', justifyContent: 'center', marginRight: 12 }}>
-                    <Ionicons name={n.icon as any} size={18} color="#008B94" />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                      <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#333' }}>{n.title}</Text>
-                      <Text style={{ fontSize: 10, color: '#888' }}>{n.time}</Text>
-                    </View>
-                    <Text style={{ fontSize: 11.5, color: '#666', marginTop: 2 }}>{n.desc}</Text>
-                  </View>
+              {customerNotificationsList.length === 0 ? (
+                <View style={{ padding: 30, alignItems: 'center' }}>
+                  <Ionicons name="notifications-off-outline" size={44} color="#CCC" />
+                  <Text style={{ color: '#888', marginTop: 10, fontSize: 13 }}>No new notifications</Text>
                 </View>
-              ))}
+              ) : (
+                customerNotificationsList.map((n) => (
+                  <TouchableOpacity 
+                    key={n.id}
+                    style={{
+                      flexDirection: 'row',
+                      paddingVertical: 12,
+                      borderBottomWidth: 1,
+                      borderBottomColor: '#F0F0F0',
+                      backgroundColor: (n.read || n.is_read) ? '#FFF' : '#E6F6F6',
+                      paddingHorizontal: 10,
+                      borderRadius: 8,
+                      marginBottom: 6,
+                    }}
+                    onPress={async () => {
+                      setCustomerNotificationsList(prev => prev.map(item => item.id === n.id ? { ...item, read: true, is_read: true } : item));
+                      if (isDjangoOnline() && n.id && typeof n.id === 'number') {
+                        try {
+                          await apiService.markNotificationRead(n.id);
+                        } catch (e) {
+                          console.log('Error marking notification read:', e);
+                        }
+                      }
+                      setWorkerNotifModalVisible(false);
+                    }}
+                  >
+                    <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: '#E6F6F6', alignItems: 'center', justifyContent: 'center', marginRight: 12 }}>
+                      <Ionicons name={n.type === 'job' || n.type === 'in_progress' ? 'briefcase' : n.type === 'payment' ? 'wallet' : 'notifications'} size={18} color="#008B94" />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                        <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#333' }}>{n.title}</Text>
+                        <Text style={{ fontSize: 10, color: '#888' }}>{n.time}</Text>
+                      </View>
+                      <Text style={{ fontSize: 11.5, color: '#666', marginTop: 2 }}>{n.message}</Text>
+                    </View>
+                  </TouchableOpacity>
+                ))
+              )}
             </ScrollView>
           </View>
         </View>
@@ -6621,13 +6689,26 @@ export default function HomeScreen() {
               <Text style={styles.logoSubtitle}>Right Worker. Right Time.</Text>
             </View>
 
-            {/* Notifications Bell */}
-            <TouchableOpacity style={styles.headerIconButton} onPress={() => Alert.alert("Notifications", "You have 3 new notifications")}>
-              <Ionicons name="notifications-outline" size={24} color="#FFF" />
-              <View style={styles.bellBadge}>
-                <Text style={styles.bellBadgeText}>3</Text>
-              </View>
-            </TouchableOpacity>
+            {/* Action Buttons */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <TouchableOpacity onPress={() => setSettingsModalVisible(true)}>
+                <Ionicons name="settings-outline" size={22} color="#FFF" />
+              </TouchableOpacity>
+
+              <TouchableOpacity 
+                style={styles.headerIconButton} 
+                onPress={() => setCustomerNotifModalVisible(true)}
+              >
+                <Ionicons name="notifications-outline" size={24} color="#FFF" />
+                {customerNotificationsList.some(n => !n.read && !n.is_read) && (
+                  <View style={styles.bellBadge}>
+                    <Text style={styles.bellBadgeText}>
+                      {customerNotificationsList.filter(n => !n.read && !n.is_read).length}
+                    </Text>
+                  </View>
+                )}
+              </TouchableOpacity>
+            </View>
           </View>
         )}
 
