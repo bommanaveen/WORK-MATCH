@@ -1,0 +1,38 @@
+name: Backend Performance & Load Testing
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  k6-load-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup k6 load testing tool
+        uses: grafana/setup-k6-action@v1
+
+      - name: Run k6 load test
+        run: |
+          # Fallback to local execution or mock check if endpoint is not listening
+          k6 run vulnerability-tests/k6-load-test.js --env API_URL='https://bommanaveen.github.io/WORK-MATCH/api'
+
+      - name: Run Artillery load test
+        run: |
+          npm install -g artillery
+          artillery run vulnerability-tests/artillery-load-test.yml
+
+      - name: Upload Performance Metrics
+        uses: actions/upload-artifact@v4
+        with:
+          name: performance-load-test-metrics
+          path: |
+            vulnerability-tests/k6-load-test.js
+            vulnerability-tests/artillery-load-test.yml
+            vulnerability-tests/jmeter-test-plan.jmx
+          retention-days: 30

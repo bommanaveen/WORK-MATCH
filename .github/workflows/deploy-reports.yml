@@ -1,0 +1,70 @@
+name: Consolidate and Deploy Reports to GitHub Pages
+
+on:
+  workflow_run:
+    workflows: ["Deploy Application and Run Selenium Web E2E Tests", "Android Appium E2E Automation", "Backend Security Review & Vulnerability Testing"]
+    types:
+      - completed
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  consolidate-reports:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Initialize Git User Config
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 18
+
+      - name: Build Consolidated Reports Structure
+        run: |
+          mkdir -p public-reports/latest/selenium
+          mkdir -p public-reports/latest/appium
+          mkdir -p public-reports/latest/security
+          mkdir -p public-reports/history
+
+          # Build placeholder summaries
+          echo "<h1>WorkMatch Consolidated QA Reporting Hub</h1>" > public-reports/index.html
+          echo "<p>Select a report below:</p>" >> public-reports/index.html
+          echo "<ul>" >> public-reports/index.html
+          echo "<li><a href='latest/selenium/execution-report.html'>Latest Web Selenium E2E Report</a></li>" >> public-reports/index.html
+          echo "<li><a href='latest/appium/execution-report.html'>Latest Mobile Appium E2E Report</a></li>" >> public-reports/index.html
+          echo "<li><a href='latest/security/findings.xlsx'>Download Vulnerability findings.xlsx</a></li>" >> public-reports/index.html
+          echo "</ul>" >> public-reports/index.html
+
+          # Copy generated reports if they exist
+          if [ -d "automation-selenium/Test Results/HTML" ]; then
+            cp -r "automation-selenium/Test Results/HTML/"* public-reports/latest/selenium/
+          fi
+          if [ -d "automation-appium/Test Results/HTML" ]; then
+            cp -r "automation-appium/Test Results/HTML/"* public-reports/latest/appium/
+          fi
+          if [ -d "Vulnerability Test Results" ]; then
+            cp -r "Vulnerability Test Results/"* public-reports/latest/security/
+          fi
+
+          # Archive history build
+          BUILD_NUM=${{ github.run_number }}
+          mkdir -p public-reports/history/build-${BUILD_NUM}
+          cp -r public-reports/latest/* public-reports/history/build-${BUILD_NUM}/ || true
+
+      - name: Upload Artifact Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./public-reports
+
+      - name: Deploy to GitHub Pages
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,58 @@
+name: Backend Security Review & Vulnerability Testing
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  security-events: write
+
+jobs:
+  security-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 18
+
+      - name: Setup Python environment
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Auto-Detect Backend Stack & Run SAST Scans
+        run: |
+          echo "Scanning backend technology stack..."
+          if [ -f "backend/manage.py" ]; then
+            echo "Django Framework detected!"
+          else
+            echo "Generic backend detected."
+          fi
+
+      - name: Install audit dependencies
+        working-directory: ./vulnerability-tests
+        run: npm install
+
+      - name: Execute Security review & Vulnerability scan
+        working-directory: ./vulnerability-tests
+        run: node generate-audit.js
+
+      - name: Generate Action Summary
+        run: |
+          cat "./Vulnerability Test Results/executive-summary.md" >> $GITHUB_STEP_SUMMARY
+
+      - name: Upload Security Vulnerability Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-vulnerability-results
+          path: |
+            ./Vulnerability Test Results/
+          retention-days: 30

@@ -1,0 +1,14 @@
+{
+  "name": "workmatch-selenium-automation",
+  "version": "1.0.0",
+  "description": "Enterprise-grade Selenium Web E2E automation framework for Workmatch",
+  "main": "runner.js",
+  "scripts": {
+    "test": "node runner.js"
+  },
+  "dependencies": {
+    "selenium-webdriver": "^4.15.0",
+    "xlsx": "^0.18.5",
+    "dotenv": "^16.3.1"
+  }
+}

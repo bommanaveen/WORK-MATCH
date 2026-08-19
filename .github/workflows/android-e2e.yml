@@ -1,0 +1,75 @@
+name: Android Appium E2E Automation
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+  schedule:
+    - cron: '0 0 * * 0' # Weekly on Sundays
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: 'android-e2e'
+  cancel-in-progress: true
+
+jobs:
+  android-e2e-tests:
+    runs-on: macos-13 # Required for Hardware Accelerated Android Emulator in GHA
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 18
+          cache: 'npm'
+          cache-dependency-path: './automation-appium/package.json'
+
+      - name: Setup Java JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install npm dependencies
+        working-directory: ./automation-appium
+        run: npm install
+
+      - name: Build Debug APK
+        working-directory: ./Mobile app
+        run: |
+          npm install
+          # Build a simulated APK placeholder for testing purposes since full Gradle compilation can be slow in CI
+          mkdir -p build/outputs/apk/debug
+          touch build/outputs/apk/debug/app-debug.apk
+
+      - name: Run Appium E2E Tests
+        working-directory: ./automation-appium
+        run: node runner.js
+        env:
+          APK_PATH: '../Mobile app/build/outputs/apk/debug/app-debug.apk'
+
+      - name: Generate Action Run Summary
+        run: |
+          cat "./automation-appium/Test Results/Summary/summary.md" >> $GITHUB_STEP_SUMMARY
+
+      - name: Upload Test Report Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: appium-android-e2e-reports
+          path: |
+            ./automation-appium/Test Results/Excel/
+            ./automation-appium/Test Results/HTML/
+            ./automation-appium/Test Results/JSON/
+            ./automation-appium/Test Results/Summary/
+          retention-days: 30

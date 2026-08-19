@@ -1,0 +1,24 @@
+{
+  "users": {
+    "admin": {
+      "email": "admin@workmatch.com",
+      "password": "Password@123"
+    },
+    "customer": {
+      "email": "customer@workmatch.com",
+      "password": "Password@123"
+    },
+    "worker": {
+      "email": "worker@workmatch.com",
+      "password": "Password@123"
+    }
+  },
+  "jobs": [
+    {
+      "title": "Need Plumber for AC Repair",
+      "description": "The kitchen faucet is dripping water continuously. Need someone to fix it ASAP.",
+      "category": "Plumbing",
+      "budget": 500
+    }
+  ]
+}

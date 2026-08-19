@@ -1,0 +1,23 @@
+{
+  "users": {
+    "admin": {
+      "email": "admin@workmatch.com",
+      "password": "Password@123"
+    },
+    "customer": {
+      "email": "customer@workmatch.com",
+      "password": "Password@123"
+    },
+    "worker": {
+      "email": "worker@workmatch.com",
+      "password": "Password@123"
+    }
+  },
+  "devices": {
+    "pixel_4": {
+      "name": "Pixel_4_API_30",
+      "platform": "Android",
+      "version": "11.0"
+    }
+  }
+}
