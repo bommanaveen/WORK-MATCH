@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 
 export interface UserAccount {
+  id?: number;
   name: string;
   email: string;
   phone?: string;
@@ -23,6 +24,7 @@ const STORAGE_KEY_CURRENT_USER = 'workmatch_current_user_v2';
 // Initial Seed Users with Individual Worker Account Stats
 const INITIAL_DEMO_USERS: UserAccount[] = [
   {
+    id: 1,
     name: 'Priya Sharma',
     email: 'customer@workmatch.com',
     password: 'password123',
@@ -31,6 +33,7 @@ const INITIAL_DEMO_USERS: UserAccount[] = [
     location: 'Chennai, Tamil Nadu',
   },
   {
+    id: 2,
     name: 'Ravi Kumar',
     email: 'worker@workmatch.com',
     password: 'password123',
@@ -44,6 +47,7 @@ const INITIAL_DEMO_USERS: UserAccount[] = [
     completedJobs: 20,
   },
   {
+    id: 3,
     name: 'Suresh Babu',
     email: 'suresh.plumber@workmatch.com',
     password: 'password123',
@@ -57,6 +61,7 @@ const INITIAL_DEMO_USERS: UserAccount[] = [
     completedJobs: 14,
   },
   {
+    id: 4,
     name: 'Manikandan',
     email: 'manikandan.carpenter@workmatch.com',
     password: 'password123',
@@ -70,6 +75,7 @@ const INITIAL_DEMO_USERS: UserAccount[] = [
     completedJobs: 28,
   },
   {
+    id: 5,
     name: 'Arun Kumar',
     email: 'arun.ac@workmatch.com',
     password: 'password123',

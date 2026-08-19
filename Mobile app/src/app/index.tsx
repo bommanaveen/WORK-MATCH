@@ -607,24 +607,29 @@ export default function HomeScreen() {
       }
 
       // 1. Fetch Bookings and History
+      let freshBookingsList: any[] = [];
       try {
         if (isOnline) {
           const freshBookings = await apiService.fetchMyBookings();
           if (freshBookings && Array.isArray(freshBookings)) {
             setBookings(freshBookings);
             userStorage.saveBookings(freshBookings);
+            freshBookingsList = freshBookings;
           } else {
             const cached = userStorage.getBookings();
             setBookings(cached);
+            freshBookingsList = cached;
           }
         } else {
           const cached = userStorage.getBookings();
           setBookings(cached);
+          freshBookingsList = cached;
         }
       } catch (e) {
         console.log('[API] Error syncing bookings:', e);
         const cached = userStorage.getBookings();
         setBookings(cached);
+        freshBookingsList = cached;
       }
 
       // 2. Fetch Earnings and Completed Jobs (for workers)
@@ -692,6 +697,113 @@ export default function HomeScreen() {
       } catch (e) {
         console.log('[API] Error syncing notifications:', e);
       }
+
+      // 5. Fetch conversations from backend database
+      try {
+        const rawConvos = await apiService.fetchConversations();
+        const convosList = Array.isArray(rawConvos) ? rawConvos : [];
+        
+        // Build a contacts map
+        const contactsMap = new Map<string, any>();
+        
+        // Add database conversations first
+        convosList.forEach((c: any) => {
+          const key = String(c.user_id);
+          contactsMap.set(key, {
+            id: key,
+            name: c.name || `User ${c.user_id}`,
+            category: latestUserObj.role === 'worker' ? 'Customer' : 'Worker Partner',
+            lastMessage: c.last_message || 'Tap to start chatting',
+            time: c.created_at ? new Date(c.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Just now',
+            unread: 0,
+            avatar: null,
+            type: 'bookings',
+            messages: []
+          });
+        });
+        
+        // Add contact options from current bookings list
+        const currentBookings = freshBookingsList;
+        currentBookings.forEach((b: any) => {
+          const rawId = latestUserObj.role === 'worker' ? b.customer : b.worker;
+          if (!rawId) return;
+          const counterpartId = String(rawId);
+          const counterpartName = latestUserObj.role === 'worker' ? b.customerName : b.workerName;
+          const counterpartCategory = latestUserObj.role === 'worker' ? 'Customer' : b.service || b.workerRole || 'Technician';
+          
+          if (!contactsMap.has(counterpartId)) {
+            contactsMap.set(counterpartId, {
+              id: counterpartId,
+              name: counterpartName || `User ${counterpartId}`,
+              category: counterpartCategory,
+              lastMessage: `Booking ${b.bookingId || b.id || ''}`,
+              time: b.time || 'Just now',
+              unread: 0,
+              avatar: null,
+              type: 'bookings',
+              booking: {
+                service: b.service,
+                bookingId: b.bookingId || b.id,
+                date: `${b.date || ''}, ${b.time || ''}`,
+                price: b.price || '',
+                status: b.status || '',
+                icon: b.icon || 'wrench',
+              },
+              messages: []
+            });
+          } else {
+            // attach booking info to existing contact if they have active booking
+            const existing = contactsMap.get(counterpartId);
+            existing.booking = {
+              service: b.service,
+              bookingId: b.bookingId || b.id,
+              date: `${b.date || ''}, ${b.time || ''}`,
+              price: b.price || '',
+              status: b.status || '',
+              icon: b.icon || 'wrench',
+            };
+            contactsMap.set(counterpartId, existing);
+          }
+        });
+        
+        // Add Support and Offers mock entries so they remain in the UI
+        if (!contactsMap.has('support')) {
+          contactsMap.set('support', {
+            id: 'support',
+            name: 'WorkMatch Support',
+            category: 'Support Desk',
+            lastMessage: 'Your booking has been confirmed.',
+            time: 'Yesterday',
+            unread: 0,
+            avatar: null,
+            type: 'support',
+            messages: [
+              { id: 'm1', text: "Welcome to WorkMatch support desk. How can we help you today?", time: "Yesterday", isSender: false },
+            ]
+          });
+        }
+        
+        if (!contactsMap.has('offers')) {
+          contactsMap.set('offers', {
+            id: 'offers',
+            name: 'Notifications & Offers',
+            category: 'System Updates',
+            lastMessage: 'Get updates about your bookings and offers.',
+            time: 'Sun',
+            unread: 0,
+            avatar: null,
+            type: 'offers',
+            messages: [
+              { id: 'm1', text: "Get updates about your bookings and offers.", time: "Sun", isSender: false },
+            ]
+          });
+        }
+        
+        const finalChatsList = Array.from(contactsMap.values());
+        setChats(finalChatsList);
+      } catch (convoErr) {
+        console.log('[API] Error syncing conversations:', convoErr);
+      }
     } else {
       // Offline fallback: load from local storage or defaults
       const storedUser = userStorage.findUserByEmail(user.email);
@@ -718,6 +830,54 @@ export default function HomeScreen() {
     }
     setRefreshing(false);
   };
+
+  // Poll messages every 3 seconds when a chat room is open
+  useEffect(() => {
+    if (!selectedChatId || selectedChatId === 'support' || selectedChatId === 'offers') {
+      return;
+    }
+
+    const otherUserId = typeof selectedChatId === 'number' ? selectedChatId : parseInt(selectedChatId, 10);
+    if (isNaN(otherUserId)) return;
+
+    // Fetch immediately
+    const loadMessages = async () => {
+      if (!isDjangoOnline()) return;
+      try {
+        const rawMsgs = await apiService.fetchChatMessages(otherUserId);
+        const msgsList = Array.isArray(rawMsgs) ? rawMsgs : (rawMsgs?.results || []);
+        const mappedMsgs = msgsList.map((m: any) => ({
+          id: m.id,
+          text: m.message,
+          time: m.created_at ? new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Just now',
+          isSender: m.sender === currentUser?.id || m.sender_id === currentUser?.id || m.sender_name === currentUser?.name
+        }));
+
+        setChats(prevChats => prevChats.map(c => {
+          if (String(c.id) === String(selectedChatId)) {
+            return {
+              ...c,
+              messages: mappedMsgs,
+              lastMessage: mappedMsgs.length > 0 ? mappedMsgs[mappedMsgs.length - 1].text : c.lastMessage
+            };
+          }
+          return c;
+        }));
+      } catch (err) {
+        console.log('[Chat] Error loading messages:', err);
+      }
+    };
+
+    loadMessages();
+    apiService.markMessagesSeen(otherUserId).catch(() => {});
+
+    // Polling interval
+    const intervalId = setInterval(loadMessages, 3000);
+
+    return () => {
+      clearInterval(intervalId);
+    };
+  }, [selectedChatId, currentUser]);
 
   // Sync worker dashboard todayBookingsList dynamically with real bookings
   useEffect(() => {
@@ -2719,7 +2879,7 @@ export default function HomeScreen() {
                     style={styles.chatItem} 
                     onPress={() => {
                       // Mark as read
-                      setChats(chats.map(c => c.id === chat.id ? { ...c, unread: 0 } : c));
+                      setChats(chats.map(c => String(c.id) === String(chat.id) ? { ...c, unread: 0 } : c));
                       setSelectedChatId(chat.id);
                     }}
                   >
@@ -2763,7 +2923,7 @@ export default function HomeScreen() {
     }
 
     // 2. Chat Room (Active Conversation) view
-    const activeChat = chats.find(c => c.id === selectedChatId);
+    const activeChat = chats.find(c => String(c.id) === String(selectedChatId));
     if (!activeChat) {
       setSelectedChatId(null);
       return null;
@@ -2772,7 +2932,7 @@ export default function HomeScreen() {
     const isSupport = activeChat.type === 'support';
     const isOffers = activeChat.type === 'offers';
 
-    const handleSendMessage = () => {
+    const handleSendMessage = async () => {
       if (newMessageText.trim() === '') return;
       const now = new Date();
       let hours = now.getHours();
@@ -2784,66 +2944,99 @@ export default function HomeScreen() {
 
       const userText = newMessageText.trim();
       const currentChatId = selectedChatId;
-
-      const newMsg = {
-        id: 'm_' + Date.now(),
-        text: userText,
-        time: timeStr,
-        isSender: true
-      };
-
-      setChats(prevChats => prevChats.map(c => {
-        if (c.id === currentChatId) {
-          return {
-            ...c,
-            lastMessage: userText,
-            time: timeStr,
-            unread: 0,
-            messages: [...c.messages, newMsg]
-          };
-        }
-        return c;
-      }));
-
       setNewMessageText('');
 
-      // Real-Time 2-Way Chat Auto Reply System
-      setTimeout(() => {
-        let replyText = "Thank you for the message! I'm on it and will keep you updated.";
-        const lowerText = userText.toLowerCase();
+      const otherUserId = typeof currentChatId === 'number' ? currentChatId : parseInt(currentChatId || '', 10);
 
-        if (lowerText.includes('time') || lowerText.includes('reach') || lowerText.includes('when') || lowerText.includes('coming') || lowerText.includes('location') || lowerText.includes('where')) {
-          replyText = "I am currently en route to your location. I will arrive in approximately 10-15 minutes!";
-        } else if (lowerText.includes('price') || lowerText.includes('cost') || lowerText.includes('rate') || lowerText.includes('discount') || lowerText.includes('money') || lowerText.includes('budget')) {
-          replyText = "The price is confirmed as listed on your booking receipt. No extra hidden charges!";
-        } else if (lowerText.includes('hi') || lowerText.includes('hello') || lowerText.includes('hey')) {
-          replyText = "Hello! Thanks for getting in touch. How can I assist you today?";
-        } else if (lowerText.includes('otp') || lowerText.includes('code')) {
-          replyText = "Got it! Please share the 4-digit completion OTP once the service work is finished.";
-        } else if (lowerText.includes('thanks') || lowerText.includes('thank you') || lowerText.includes('ok')) {
-          replyText = "You're welcome! Glad to assist you.";
+      if (isDjangoOnline() && !isNaN(otherUserId) && currentChatId !== 'support' && currentChatId !== 'offers') {
+        // Send to backend database
+        try {
+          await apiService.sendChatMessage(otherUserId, userText);
+          // Immediately fetch the fresh messages
+          const rawMsgs = await apiService.fetchChatMessages(otherUserId);
+          const msgsList = Array.isArray(rawMsgs) ? rawMsgs : (rawMsgs?.results || []);
+          const mappedMsgs = msgsList.map((m: any) => ({
+            id: m.id,
+            text: m.message,
+            time: m.created_at ? new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Just now',
+            isSender: m.sender === currentUser?.id || m.sender_id === currentUser?.id || m.sender_name === currentUser?.name
+          }));
+
+          setChats(prevChats => prevChats.map(c => {
+            if (String(c.id) === String(currentChatId)) {
+              return {
+                ...c,
+                messages: mappedMsgs,
+                lastMessage: userText,
+                time: timeStr,
+                unread: 0
+              };
+            }
+            return c;
+          }));
+        } catch (err) {
+          console.log('[Chat] Error sending message to Django backend:', err);
         }
-
-        const replyMsg = {
-          id: 'm_reply_' + Date.now(),
-          text: replyText,
+      } else {
+        // Offline / Mock fallback
+        const newMsg = {
+          id: 'm_' + Date.now(),
+          text: userText,
           time: timeStr,
-          isSender: false
+          isSender: true
         };
 
         setChats(prevChats => prevChats.map(c => {
-          if (c.id === currentChatId) {
+          if (String(c.id) === String(currentChatId)) {
             return {
               ...c,
-              lastMessage: replyText,
+              lastMessage: userText,
               time: timeStr,
               unread: 0,
-              messages: [...c.messages, replyMsg]
+              messages: [...c.messages, newMsg]
             };
           }
           return c;
         }));
-      }, 1200);
+
+        // Real-Time 2-Way Chat Auto Reply System
+        setTimeout(() => {
+          let replyText = "Thank you for the message! I'm on it and will keep you updated.";
+          const lowerText = userText.toLowerCase();
+
+          if (lowerText.includes('time') || lowerText.includes('reach') || lowerText.includes('when') || lowerText.includes('coming') || lowerText.includes('location') || lowerText.includes('where')) {
+            replyText = "I am currently en route to your location. I will arrive in approximately 10-15 minutes!";
+          } else if (lowerText.includes('price') || lowerText.includes('cost') || lowerText.includes('rate') || lowerText.includes('discount') || lowerText.includes('money') || lowerText.includes('budget')) {
+            replyText = "The price is confirmed as listed on your booking receipt. No extra hidden charges!";
+          } else if (lowerText.includes('hi') || lowerText.includes('hello') || lowerText.includes('hey')) {
+            replyText = "Hello! Thanks for getting in touch. How can I assist you today?";
+          } else if (lowerText.includes('otp') || lowerText.includes('code')) {
+            replyText = "Got it! Please share the 4-digit completion OTP once the service work is finished.";
+          } else if (lowerText.includes('thanks') || lowerText.includes('thank you') || lowerText.includes('ok')) {
+            replyText = "You're welcome! Glad to assist you.";
+          }
+
+          const replyMsg = {
+            id: 'm_reply_' + Date.now(),
+            text: replyText,
+            time: timeStr,
+            isSender: false
+          };
+
+          setChats(prevChats => prevChats.map(c => {
+            if (String(c.id) === String(currentChatId)) {
+              return {
+                ...c,
+                lastMessage: replyText,
+                time: timeStr,
+                unread: 0,
+                messages: [...c.messages, replyMsg]
+              };
+            }
+            return c;
+          }));
+        }, 1200);
+      }
     };
 
     return (
@@ -2912,7 +3105,7 @@ export default function HomeScreen() {
                   </View>
                 </View>
 
-                <View style={{ alignItems: 'flex-end', justifyContent: 'space-between', height: '100%' }}>
+                <View style={{ alignItems: 'flex-end', justifyContent: 'space-between', minHeight: 45 }}>
                   <View style={[styles.bookingStatusBadge, { backgroundColor: '#E6F6F6', paddingVertical: 2, paddingHorizontal: 6 }]}>
                     <Text style={[styles.bookingStatusText, { color: '#00CBD6', fontSize: 9, fontWeight: 'bold' }]}>
                       {activeChat.booking.status}
@@ -2950,7 +3143,7 @@ export default function HomeScreen() {
                       )
                     )}
 
-                    <View style={{ maxWidth: '80%' }}>
+                    <View style={[{ maxWidth: '80%' }, isMe && { alignItems: 'flex-end' }]}>
                       <View style={[styles.msgBubble, isMe && styles.msgBubbleSender]}>
                         <Text style={[styles.msgBubbleText, isMe && styles.msgBubbleTextSender]}>
                           {msg.text}

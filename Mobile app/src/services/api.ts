@@ -316,6 +316,7 @@ export const apiService = {
         status: b.status || 'upcoming',
         price: b.price,
         worker: b.worker || null,
+        customer: b.customer || null,
         paymentType: b.paymentType || 'Cash on Service',
         workerName: b.workerName || 'Assigned Expert',
         workerRating: b.workerRating || '4.8',
@@ -689,6 +690,53 @@ export const apiService = {
         console.log('[API] Error marking notification read:', err);
         return null;
       }
+    }
+  },
+
+  // 8. Chat API
+  fetchConversations: async () => {
+    if (!djangoOnline) return [];
+    try {
+      return await fetchWithAuth('/api/chats/conversations/');
+    } catch (error) {
+      console.log('[API] Error fetching conversations:', error);
+      return [];
+    }
+  },
+
+  fetchChatMessages: async (otherUserId: number) => {
+    if (!djangoOnline) return [];
+    try {
+      return await fetchWithAuth(`/api/chats/?user_id=${otherUserId}`);
+    } catch (error) {
+      console.log('[API] Error fetching chat messages:', error);
+      return [];
+    }
+  },
+
+  sendChatMessage: async (receiverId: number, message: string) => {
+    if (!djangoOnline) return null;
+    try {
+      return await fetchWithAuth('/api/chats/', {
+        method: 'POST',
+        body: { receiver: receiverId, message: message },
+      });
+    } catch (error) {
+      console.log('[API] Error sending chat message:', error);
+      return null;
+    }
+  },
+
+  markMessagesSeen: async (senderId: number) => {
+    if (!djangoOnline) return null;
+    try {
+      return await fetchWithAuth('/api/chats/mark_seen/', {
+        method: 'POST',
+        body: { sender_id: senderId },
+      });
+    } catch (error) {
+      console.log('[API] Error marking messages seen:', error);
+      return null;
     }
   },
 };
