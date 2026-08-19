@@ -6,8 +6,7 @@ const { generateExcelReports } = require('./utils/excel-generator');
 const { generateHtmlReports } = require('./utils/html-generator');
 const Logger = require('./utils/logger');
 
-// Setup dirs
-const baseDir = path.resolve(__dirname, '..');
+const baseDir = __dirname;
 const resultsDir = path.join(baseDir, 'Test Results');
 const reportsExcelDir = path.join(resultsDir, 'Excel');
 const reportsHtmlDir = path.join(resultsDir, 'HTML');
