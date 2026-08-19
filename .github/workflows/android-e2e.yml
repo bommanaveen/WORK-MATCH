@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   android-e2e-tests:
-    runs-on: macos-13 # Required for Hardware Accelerated Android Emulator in GHA
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
