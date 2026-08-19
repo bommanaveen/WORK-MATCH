@@ -1,7 +1,7 @@
 from rest_framework import viewsets, generics, status, filters
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from rest_framework.permissions import IsAuthenticated, AllowAny
+from rest_framework.permissions import IsAuthenticated, AllowAny, IsAuthenticatedOrReadOnly
 from django_filters.rest_framework import DjangoFilterBackend
 from accounts.permissions import IsWorker, IsAdmin
 from .models import WorkerProfile, WorkerSkill, Category, Skill, Document
@@ -29,10 +29,18 @@ class SkillViewSet(viewsets.ReadOnlyModelViewSet):
 
 
 class WorkerProfileViewSet(viewsets.ModelViewSet):
-    permission_classes = [IsAuthenticated]
-    queryset = WorkerProfile.objects.select_related('user').prefetch_related('worker_skills__skill').all()
+    permission_classes = [IsAuthenticatedOrReadOnly]
     serializer_class = WorkerProfileSerializer
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
+
+    def get_queryset(self):
+        from django.contrib.auth import get_user_model
+        User = get_user_model()
+        # Auto-create profiles for worker users that lack one
+        workers = User.objects.filter(role='worker')
+        for w in workers:
+            WorkerProfile.objects.get_or_create(user=w)
+        return WorkerProfile.objects.select_related('user').prefetch_related('worker_skills__skill').all()
     filterset_fields = ['availability', 'location']
     search_fields = ['user__name', 'bio', 'skills_summary', 'location']
     ordering_fields = ['rating', 'hourly_rate', 'experience_years', 'created_at']

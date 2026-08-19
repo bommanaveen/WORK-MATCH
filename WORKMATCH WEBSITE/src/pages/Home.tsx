@@ -81,6 +81,28 @@ export const Home: React.FC = () => {
       ),
     },
     {
+      id: 'home_appliances',
+      name: 'Home Appliances',
+      svg: (
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="4" y="4" width="16" height="16" rx="2" />
+          <line x1="4" y1="10" x2="20" y2="10" />
+          <circle cx="12" cy="15" r="2" />
+        </svg>
+      ),
+    },
+    {
+      id: 'drivers',
+      name: 'Drivers',
+      svg: (
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="12" r="10" />
+          <circle cx="12" cy="10" r="3" />
+          <path d="M7 20.662V19a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1.662" />
+        </svg>
+      ),
+    },
+    {
       id: 'more',
       name: 'More',
       svg: (

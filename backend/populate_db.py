@@ -31,7 +31,7 @@ def populate(n=100):
 
     # 1. Categories
     categories = []
-    cat_names = ['Construction', 'Plumbing', 'Electrical', 'Carpentry', 'Painting', 'Cleaning', 'Gardening', 'Delivery', 'Masonry', 'Welding']
+    cat_names = ['Construction', 'Plumbing', 'Electrical', 'Carpentry', 'Painting', 'Cleaning', 'Gardening', 'Delivery', 'Masonry', 'Welding', 'Home Appliances', 'Drivers', 'AC Repair']
     for name in cat_names:
         cat, _ = Category.objects.get_or_create(name=name, defaults={'description': fake.text(max_nb_chars=100), 'icon': 'briefcase'})
         categories.append(cat)

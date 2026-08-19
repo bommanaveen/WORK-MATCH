@@ -273,21 +273,51 @@ export const apiService = {
     if (!djangoOnline) return null;
     try {
       const data = await fetchWithAuth('/api/workers/workerprofile/');
+      const list = Array.isArray(data) ? data : (data?.results || []);
       // Map DRF schema to our front-end worker structure
-      return data.map((profile: any) => ({
-        id: 'w_api_' + profile.user.id,
-        apiId: profile.user.id,
-        name: profile.user.name || profile.user.email.split('@')[0],
-        category: profile.skills_summary || profile.category_name || 'Electrician',
-        rating: profile.rating ? parseFloat(profile.rating).toFixed(1) : '4.8',
-        distance: `${(Math.random() * 4 + 1).toFixed(1)} km away`,
-        experience: `${profile.experience_years}+ Years Exp.`,
-        hourlyRate: `₹${profile.hourly_rate || '500'}`,
-        reviews: profile.total_reviews || '120',
-        phone: profile.user.phone || '+91 99999 99999',
-        email: profile.user.email,
-        bio: profile.bio || 'Verified worker ready to serve.',
-      }));
+      const filteredList = list.filter((profile: any) => {
+        const userEmail = profile.user_email || (profile.user && typeof profile.user === 'object' ? profile.user.email : null) || '';
+        return !userEmail.toLowerCase().endsWith('@example.com');
+      });
+
+      return filteredList.map((profile: any) => {
+        const categoryName = profile.skills_summary || profile.category_name || 'Electrician';
+        const userId = profile.user ? (typeof profile.user === 'object' ? profile.user.id : profile.user) : profile.id;
+        const userName = profile.user_name || (profile.user && typeof profile.user === 'object' ? profile.user.name : null) || 'Verified Worker';
+        const userEmail = profile.user_email || (profile.user && typeof profile.user === 'object' ? profile.user.email : null) || 'worker@workmatch.com';
+        const userPhone = profile.user_phone || (profile.user && typeof profile.user === 'object' ? profile.user.phone : null) || '+91 99999 99999';
+        
+        let photoUrl = profile.user_image || profile.profile_photo || (profile.user && typeof profile.user === 'object' ? profile.user.profile_photo : null);
+        if (photoUrl && !photoUrl.startsWith('http') && !photoUrl.startsWith('blob:') && !photoUrl.startsWith('data:')) {
+          if (photoUrl.startsWith('/')) {
+            photoUrl = `${API_BASE_URL}${photoUrl}`;
+          } else {
+            photoUrl = `${API_BASE_URL}/media/${photoUrl}`;
+          }
+        }
+
+        return {
+          id: 'w_api_' + userId,
+          apiId: userId,
+          name: userName,
+          category: categoryName,
+          rating: profile.rating ? parseFloat(profile.rating).toFixed(1) : '4.8',
+          distance: `${(Math.random() * 4 + 1).toFixed(1)} km away`,
+          experience: `${profile.experience_years || '5'}+ Years Exp.`,
+          hourlyRate: `₹${profile.hourly_rate || '500'}`,
+          reviews: profile.total_reviews || '120',
+          phone: userPhone,
+          email: userEmail,
+          bio: profile.bio || 'Verified worker ready to serve.',
+          image: photoUrl ? { uri: photoUrl } : (
+            categoryName.toLowerCase().includes('plumb') ? require('@/assets/images/worker_plumber.png') :
+            categoryName.toLowerCase().includes('electr') ? require('@/assets/images/worker_electrician.png') :
+            categoryName.toLowerCase().includes('carp') ? require('@/assets/images/worker_carpenter.png') :
+            categoryName.toLowerCase().includes('ac') ? require('@/assets/images/worker_ac.png') :
+            require('@/assets/images/worker_painter.png')
+          ),
+        };
+      });
     } catch (error) {
       console.log('[API] Error fetching workers from Django:', error);
       return null;

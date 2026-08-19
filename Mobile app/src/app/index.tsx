@@ -49,7 +49,9 @@ const CATEGORIES = [
   { id: '4', name: 'AC Repair', icon: 'air-conditioner', library: 'MaterialCommunityIcons' },
   { id: '5', name: 'Painter', icon: 'brush', library: 'MaterialCommunityIcons' },
   { id: '6', name: 'Cleaning', icon: 'broom', library: 'MaterialCommunityIcons' },
-  { id: '7', name: 'More Services', icon: 'dots-grid', library: 'MaterialCommunityIcons' },
+  { id: '7', name: 'Home Appliances', icon: 'washing-machine', library: 'MaterialCommunityIcons' },
+  { id: '8', name: 'Drivers', icon: 'car', library: 'MaterialCommunityIcons' },
+  { id: '9', name: 'More Services', icon: 'dots-grid', library: 'MaterialCommunityIcons' },
 ];
 
 const POPULAR_WORKERS = [
@@ -804,6 +806,16 @@ export default function HomeScreen() {
       } catch (convoErr) {
         console.log('[API] Error syncing conversations:', convoErr);
       }
+
+      // 6. Fetch workers from backend database to show live profiles
+      try {
+        const freshWorkers = await apiService.fetchWorkers();
+        if (freshWorkers && Array.isArray(freshWorkers)) {
+          setWorkersList(freshWorkers);
+        }
+      } catch (workerErr) {
+        console.log('[API] Error syncing workers list:', workerErr);
+      }
     } else {
       // Offline fallback: load from local storage or defaults
       const storedUser = userStorage.findUserByEmail(user.email);
@@ -927,7 +939,17 @@ export default function HomeScreen() {
   // API Connection & Persistent User Session Check on mount
   useEffect(() => {
     const initApp = async () => {
-      await checkDjangoConnection();
+      const isOnline = await checkDjangoConnection();
+      if (isOnline) {
+        try {
+          const freshWorkers = await apiService.fetchWorkers();
+          if (freshWorkers && Array.isArray(freshWorkers) && freshWorkers.length > 0) {
+            setWorkersList(freshWorkers);
+          }
+        } catch (workerErr) {
+          console.log('[API] Error loading initial workers:', workerErr);
+        }
+      }
       
       // Load users from persistent database
       const dbUsers = userStorage.getRegisteredUsers();
@@ -2016,21 +2038,34 @@ export default function HomeScreen() {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.categoriesScroll}
         >
-          {CATEGORIES.map((category) => (
-            <TouchableOpacity 
-              key={category.id} 
-              style={styles.categoryItem}
-              onPress={() => {
-                setSearchQuery(category.name);
-                Alert.alert("Selected Category", `Showing results for ${category.name}`);
-              }}
-            >
-              <View style={styles.categoryIconCircle}>
-                <MaterialCommunityIcons name={category.icon as any} size={24} color="#008B94" />
-              </View>
-              <Text style={styles.categoryLabel}>{category.name}</Text>
-            </TouchableOpacity>
-          ))}
+          {CATEGORIES.map((category) => {
+            const isSelected = searchQuery === category.name;
+            return (
+              <TouchableOpacity 
+                key={category.id} 
+                style={styles.categoryItem}
+                onPress={() => {
+                  const newQuery = searchQuery === category.name ? '' : category.name;
+                  setSearchQuery(newQuery);
+                }}
+              >
+                <View style={[
+                  styles.categoryIconCircle, 
+                  isSelected && { backgroundColor: '#008B94' }
+                ]}>
+                  <MaterialCommunityIcons 
+                    name={category.icon as any} 
+                    size={24} 
+                    color={isSelected ? '#FFF' : '#008B94'} 
+                  />
+                </View>
+                <Text style={[
+                  styles.categoryLabel, 
+                  isSelected && { color: '#008B94', fontWeight: 'bold' }
+                ]}>{category.name}</Text>
+              </TouchableOpacity>
+            );
+          })}
         </ScrollView>
 
         {/* Popular Near You Section */}
@@ -2046,11 +2081,42 @@ export default function HomeScreen() {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.popularWorkersScroll}
         >
-          {workersList.filter(worker => 
-            worker.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-            worker.category.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            worker.category.toLowerCase() === 'all'
-          ).map((worker) => (
+          {(() => {
+            const filtered = workersList.filter(worker => {
+              const q = searchQuery.toLowerCase().trim();
+              if (!q) return true;
+
+              // Match name
+              if (worker.name.toLowerCase().includes(q)) return true;
+
+              // Match category with helper mapping
+              const wc = worker.category.toLowerCase();
+              if (wc.includes(q) || q.includes(wc)) return true;
+              if (q.includes('electr') && wc.includes('electr')) return true;
+              if (q.includes('plumb') && wc.includes('plumb')) return true;
+              if (q.includes('carp') && wc.includes('carp')) return true;
+              if (q.includes('ac') && wc.includes('ac')) return true;
+              if (q.includes('appliance') && wc.includes('appliance')) return true;
+              if (q.includes('driv') && wc.includes('driv')) return true;
+              
+              return false;
+            });
+
+            const displayList = filtered.length > 0 ? filtered : POPULAR_WORKERS.filter(worker => {
+              const q = searchQuery.toLowerCase().trim();
+              if (!q) return true;
+              const wc = worker.category.toLowerCase();
+              if (wc.includes(q) || q.includes(wc)) return true;
+              if (q.includes('electr') && wc.includes('electr')) return true;
+              if (q.includes('plumb') && wc.includes('plumb')) return true;
+              if (q.includes('carp') && wc.includes('carp')) return true;
+              if (q.includes('ac') && wc.includes('ac')) return true;
+              if (q.includes('appliance') && wc.includes('appliance')) return true;
+              if (q.includes('driv') && wc.includes('driv')) return true;
+              return false;
+            });
+
+            return displayList.map((worker) => (
             <View key={worker.id} style={styles.workerCard}>
               <View style={styles.workerImageWrapper}>
                 <Image source={worker.image} style={styles.workerImage} />
@@ -2076,7 +2142,8 @@ export default function HomeScreen() {
                 <Text style={styles.bookNowText}>Book Now</Text>
               </TouchableOpacity>
             </View>
-          ))}
+          ));
+          })()}
         </ScrollView>
 
         {/* Emergency Section Banner */}
@@ -2508,7 +2575,7 @@ export default function HomeScreen() {
 
                 <Text style={[styles.inputLabelHeader, { marginTop: 14 }]}>Category (Optional)</Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
-                  {['Electrician', 'Plumber', 'Carpenter', 'AC Repair', 'Painter', 'Cleaning', 'CCTV', 'General Handyman'].map((cat) => (
+                  {['Electrician', 'Plumber', 'Carpenter', 'AC Repair', 'Painter', 'Cleaning', 'Home Appliances', 'Drivers', 'CCTV', 'General Handyman'].map((cat) => (
                     <TouchableOpacity 
                       key={cat}
                       style={[styles.categoryChip, selectedService === cat && styles.categoryChipActive]}
@@ -2523,6 +2590,8 @@ export default function HomeScreen() {
                             'AC Repair': '549',
                             'Painter': '1299',
                             'Cleaning': '699',
+                            'Home Appliances': '799',
+                            'Drivers': '499',
                             'CCTV': '1199',
                             'General Handyman': '599',
                           };
@@ -4496,7 +4565,7 @@ export default function HomeScreen() {
                       showsHorizontalScrollIndicator={false} 
                       contentContainerStyle={{ gap: 8, paddingVertical: 4 }}
                     >
-                      {['Electrician', 'Plumber', 'Carpenter', 'AC Repair', 'Painter', 'Cleaning', 'Fridge Repair', 'Washing Machine', 'TV Repair', 'All'].map((cat) => {
+                      {['Electrician', 'Plumber', 'Carpenter', 'AC Repair', 'Painter', 'Cleaning', 'Home Appliances', 'Drivers', 'Fridge Repair', 'Washing Machine', 'TV Repair', 'All'].map((cat) => {
                         const isSelected = registerCategory === cat;
                         return (
                           <TouchableOpacity 
