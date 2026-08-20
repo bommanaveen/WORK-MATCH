@@ -285,20 +285,50 @@ export default function HomeScreen() {
       navigator.geolocation.getCurrentPosition(
         (position) => {
           const { latitude, longitude } = position.coords;
-          const realGpsAddress = `GPS (${latitude.toFixed(4)}° N, ${longitude.toFixed(4)}° E), Anna Nagar, Chennai - 600040`;
-          setBookingAddress(realGpsAddress);
-          setIsGettingGps(false);
-          Alert.alert(
-            "Real GPS Location Acquired 📍",
-            `Fetched real device GPS coordinates:\nLatitude: ${latitude.toFixed(5)}\nLongitude: ${longitude.toFixed(5)}\n\nLocation set to:\n${realGpsAddress}`
-          );
+          // Reverse geocode using Nominatim open-source API in real time
+          fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&zoom=18&addressdetails=1`, {
+            headers: {
+              'User-Agent': 'WorkMatch/1.0'
+            }
+          })
+            .then(res => res.json())
+            .then(data => {
+              const realAddress = data.display_name || `GPS (${latitude.toFixed(4)}° N, ${longitude.toFixed(4)}° E), Chennai`;
+              setBookingAddress(realAddress);
+              setIsGettingGps(false);
+              if (Platform.OS === 'web') {
+                alert(`Real GPS Location Acquired 📍\n\nLocation set to:\n${realAddress}`);
+              } else {
+                Alert.alert(
+                  "Real GPS Location Acquired 📍",
+                  `Fetched real device GPS coordinates:\nLatitude: ${latitude.toFixed(5)}\nLongitude: ${longitude.toFixed(5)}\n\nLocation set to:\n${realAddress}`
+                );
+              }
+            })
+            .catch(() => {
+              const fallback = `GPS (${latitude.toFixed(4)}° N, ${longitude.toFixed(4)}° E), Anna Nagar, Chennai - 600040`;
+              setBookingAddress(fallback);
+              setIsGettingGps(false);
+              if (Platform.OS === 'web') {
+                alert(`Real GPS Location Acquired 📍\n\nLocation set to:\n${fallback}`);
+              } else {
+                Alert.alert(
+                  "Real GPS Location Acquired 📍",
+                  `Fetched real device GPS coordinates:\nLatitude: ${latitude.toFixed(5)}\nLongitude: ${longitude.toFixed(5)}\n\nLocation set to:\n${fallback}`
+                );
+              }
+            });
         },
         (err) => {
           console.log('GPS Fetch Error:', err);
           const fallback = '2nd Floor, 35, Anna Nagar, Chennai - 600040';
           setBookingAddress(fallback);
           setIsGettingGps(false);
-          Alert.alert("Current Location Set 📍", `Location set to:\n${fallback}`);
+          if (Platform.OS === 'web') {
+            alert(`Current Location Set 📍\n\nLocation set to:\n${fallback}`);
+          } else {
+            Alert.alert("Current Location Set 📍", `Location set to:\n${fallback}`);
+          }
         },
         { enableHighAccuracy: true, timeout: 6000 }
       );
@@ -306,7 +336,11 @@ export default function HomeScreen() {
       const fallback = '2nd Floor, 35, Anna Nagar, Chennai - 600040';
       setBookingAddress(fallback);
       setIsGettingGps(false);
-      Alert.alert("Current Location Set 📍", `Location set to:\n${fallback}`);
+      if (Platform.OS === 'web') {
+        alert(`Current Location Set 📍\n\nLocation set to:\n${fallback}`);
+      } else {
+        Alert.alert("Current Location Set 📍", `Location set to:\n${fallback}`);
+      }
     }
   };
 
@@ -327,6 +361,9 @@ export default function HomeScreen() {
   const [addressInputVisible, setAddressInputVisible] = useState(false);
   const [detailsInputVisible, setDetailsInputVisible] = useState(false);
   const [allCategoriesModalVisible, setAllCategoriesModalVisible] = useState(false);
+  const [allWorkersModalVisible, setAllWorkersModalVisible] = useState(false);
+  const [workersSearchQuery, setWorkersSearchQuery] = useState('');
+  const [selectedFilterCategory, setSelectedFilterCategory] = useState('');
   const [postedJobDetail, setPostedJobDetail] = useState<any>(null);
   const [confirmModalVisible, setConfirmModalVisible] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<'online' | 'cash'>('online');
@@ -338,7 +375,7 @@ export default function HomeScreen() {
   const [activeMessageFilter, setActiveMessageFilter] = useState('all');
 
   // API State
-  const [workersList, setWorkersList] = useState<any[]>(POPULAR_WORKERS);
+  const [workersList, setWorkersList] = useState<any[]>([]);
 
   // Authentication States
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -1786,6 +1823,46 @@ export default function HomeScreen() {
     setActiveTab('book');
   };
 
+  const handleCancelBooking = (bookingId: string, apiId?: number) => {
+    const performCancel = async () => {
+      if (isDjangoOnline() && apiId) {
+        try {
+          await apiService.updateBooking(apiId, { status: 'cancelled' });
+          console.log('[API] Booking cancelled in backend database');
+        } catch (err) {
+          console.log('[API] Failed to cancel booking on backend:', err);
+        }
+      }
+      // Update local state
+      setBookings(prev => prev.map(b => b.id === bookingId ? { ...b, status: 'cancelled' } : b));
+      if (Platform.OS === 'web') {
+        alert("Booking cancelled successfully.");
+      } else {
+        Alert.alert("Booking Cancelled", "Your booking has been cancelled successfully.");
+      }
+    };
+
+    if (Platform.OS === 'web') {
+      const confirmCancel = window.confirm("Are you sure you want to cancel this booking?");
+      if (confirmCancel) {
+        performCancel();
+      }
+    } else {
+      Alert.alert(
+        "Cancel Booking",
+        "Are you sure you want to cancel this booking?",
+        [
+          { text: "No", style: "cancel" },
+          { 
+            text: "Yes, Cancel", 
+            style: "destructive",
+            onPress: performCancel
+          }
+        ]
+      );
+    }
+  };
+
   const handleContinueToConfirm = () => {
     // Form Validation Checks
     if (bookingMode === 'quick' && !selectedService) {
@@ -1919,6 +1996,124 @@ export default function HomeScreen() {
     setBookingSuccessVisible(true);
   };
 
+  const renderAllWorkersModal = () => {
+    // Show only real database workers list
+    const combined = [...workersList];
+
+    const filtered = combined.filter(w => {
+      const q = workersSearchQuery.toLowerCase().trim();
+      const cat = selectedFilterCategory.toLowerCase().trim();
+      
+      const matchesSearch = !q || w.name.toLowerCase().includes(q) || w.category.toLowerCase().includes(q);
+      const matchesCategory = !cat || w.category.toLowerCase().includes(cat) || 
+                              (cat.includes('electr') && w.category.toLowerCase().includes('electr')) ||
+                              (cat.includes('plumb') && w.category.toLowerCase().includes('plumb')) ||
+                              (cat.includes('carp') && w.category.toLowerCase().includes('carp')) ||
+                              (cat.includes('ac') && w.category.toLowerCase().includes('ac')) ||
+                              (cat.includes('appliance') && w.category.toLowerCase().includes('appliance')) ||
+                              (cat.includes('driv') && w.category.toLowerCase().includes('driv'));
+      
+      return matchesSearch && matchesCategory;
+    });
+
+    return (
+      <Modal
+        visible={allWorkersModalVisible}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setAllWorkersModalVisible(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }}>
+          <View style={{ backgroundColor: '#FFF', borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, height: '90%' }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 15 }}>
+              <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#01213F' }}>All Available Workers</Text>
+              <TouchableOpacity onPress={() => setAllWorkersModalVisible(false)}>
+                <Ionicons name="close-circle" size={24} color="#888" />
+              </TouchableOpacity>
+            </View>
+
+            {/* Search Input */}
+            <View style={[styles.searchRow, { marginHorizontal: 0, marginBottom: 15 }]}>
+              <Ionicons name="search-outline" size={18} color="#888" style={styles.searchIcon} />
+              <TextInput
+                style={styles.searchInput}
+                placeholder="Search by name or skill..."
+                placeholderTextColor="#999"
+                value={workersSearchQuery}
+                onChangeText={setWorkersSearchQuery}
+              />
+            </View>
+
+            {/* Category Filter Chips */}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ maxHeight: 40, marginBottom: 15 }}>
+              <TouchableOpacity 
+                style={[styles.budgetChip, !selectedFilterCategory && styles.budgetChipActive, { marginRight: 6 }]}
+                onPress={() => setSelectedFilterCategory('')}
+              >
+                <Text style={[styles.budgetChipText, !selectedFilterCategory && styles.budgetChipTextActive]}>All Skills</Text>
+              </TouchableOpacity>
+              {CATEGORIES.filter(c => c.name !== 'More Services').map(c => {
+                const isSel = selectedFilterCategory === c.name;
+                return (
+                  <TouchableOpacity 
+                    key={c.id}
+                    style={[styles.budgetChip, isSel && styles.budgetChipActive, { marginRight: 6 }]}
+                    onPress={() => setSelectedFilterCategory(isSel ? '' : c.name)}
+                  >
+                    <Text style={[styles.budgetChipText, isSel && styles.budgetChipTextActive]}>{c.name}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+
+            {/* Workers List */}
+            <ScrollView showsVerticalScrollIndicator={false} style={{ flex: 1 }}>
+              {filtered.length === 0 ? (
+                <View style={{ alignItems: 'center', marginVertical: 40 }}>
+                  <Ionicons name="sad-outline" size={48} color="#999" />
+                  <Text style={{ fontSize: 14, fontWeight: 'bold', color: '#555', marginTop: 10 }}>No workers match this filter</Text>
+                </View>
+              ) : (
+                filtered.map(worker => (
+                  <View key={worker.id} style={{ 
+                    flexDirection: 'row', 
+                    alignItems: 'center', 
+                    padding: 12, 
+                    borderWidth: 1, 
+                    borderColor: '#EBF0F5', 
+                    borderRadius: 12, 
+                    marginBottom: 12,
+                    backgroundColor: '#FFF' 
+                  }}>
+                    <Image source={worker.image} style={{ width: 60, height: 60, borderRadius: 10, marginRight: 12 }} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontSize: 14, fontWeight: 'bold', color: '#333' }}>{worker.name}</Text>
+                      <Text style={{ fontSize: 11, color: '#008B94', fontWeight: 'bold', marginTop: 2 }}>{worker.category}</Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
+                        <Ionicons name="star" size={12} color="#FFD700" style={{ marginRight: 2 }} />
+                        <Text style={{ fontSize: 11, color: '#666', fontWeight: 'bold' }}>{worker.rating}</Text>
+                        <Text style={{ fontSize: 10, color: '#888', marginLeft: 6 }}>{worker.experience}</Text>
+                      </View>
+                    </View>
+                    <TouchableOpacity 
+                      style={{ backgroundColor: '#008B94', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 }}
+                      onPress={() => {
+                        setAllWorkersModalVisible(false);
+                        handleBookNow(worker);
+                      }}
+                    >
+                      <Text style={{ color: '#FFF', fontSize: 11, fontWeight: 'bold' }}>Book Now</Text>
+                    </TouchableOpacity>
+                  </View>
+                ))
+              )}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+    );
+  };
+
   // UI Components inside the Home tab
   const renderHomeContent = () => (
     <ScrollView 
@@ -2045,8 +2240,13 @@ export default function HomeScreen() {
                 key={category.id} 
                 style={styles.categoryItem}
                 onPress={() => {
-                  const newQuery = searchQuery === category.name ? '' : category.name;
-                  setSearchQuery(newQuery);
+                  if (category.name === 'More Services') {
+                    setAllCategoriesModalVisible(true);
+                  } else {
+                    setSelectedService(category.name);
+                    setBookingMode('quick');
+                    setActiveTab('book');
+                  }
                 }}
               >
                 <View style={[
@@ -2071,7 +2271,7 @@ export default function HomeScreen() {
         {/* Popular Near You Section */}
         <View style={styles.sectionHeaderRow}>
           <Text style={styles.sectionTitle}>Popular Near You</Text>
-          <TouchableOpacity onPress={() => Alert.alert("Popular", "Opening all popular worker listings")}>
+          <TouchableOpacity onPress={() => setAllWorkersModalVisible(true)}>
             <Text style={styles.seeAllText}>See all <Ionicons name="chevron-forward" size={12} color="#008B94" /></Text>
           </TouchableOpacity>
         </View>
@@ -2102,19 +2302,36 @@ export default function HomeScreen() {
               return false;
             });
 
-            const displayList = filtered.length > 0 ? filtered : POPULAR_WORKERS.filter(worker => {
-              const q = searchQuery.toLowerCase().trim();
-              if (!q) return true;
-              const wc = worker.category.toLowerCase();
-              if (wc.includes(q) || q.includes(wc)) return true;
-              if (q.includes('electr') && wc.includes('electr')) return true;
-              if (q.includes('plumb') && wc.includes('plumb')) return true;
-              if (q.includes('carp') && wc.includes('carp')) return true;
-              if (q.includes('ac') && wc.includes('ac')) return true;
-              if (q.includes('appliance') && wc.includes('appliance')) return true;
-              if (q.includes('driv') && wc.includes('driv')) return true;
-              return false;
-            });
+            const displayList = filtered;
+
+            if (displayList.length === 0) {
+              return (
+                <TouchableOpacity 
+                  style={{
+                    backgroundColor: '#F8F9FA',
+                    borderWidth: 1.5,
+                    borderColor: '#EBF0F5',
+                    borderRadius: 12,
+                    borderStyle: 'dashed',
+                    padding: 20,
+                    width: width - 32,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    height: 120,
+                  }}
+                  onPress={() => {
+                    setSelectedService(searchQuery);
+                    setActiveTab('book');
+                  }}
+                >
+                  <Ionicons name="construct-outline" size={28} color="#008B94" style={{ marginBottom: 6 }} />
+                  <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#333' }}>No {searchQuery}s Online</Text>
+                  <Text style={{ fontSize: 10, color: '#777', marginTop: 2, textAlign: 'center' }}>
+                    Tap here to post a custom job and request a {searchQuery}!
+                  </Text>
+                </TouchableOpacity>
+              );
+            }
 
             return displayList.map((worker) => (
             <View key={worker.id} style={styles.workerCard}>
@@ -2358,6 +2575,16 @@ export default function HomeScreen() {
 
                 {isUpcoming && (
                   <TouchableOpacity 
+                    style={[styles.rescheduleButton, { backgroundColor: '#FFF5F5', borderColor: '#EF4444' }]}
+                    onPress={() => handleCancelBooking(booking.id, booking.apiId)}
+                  >
+                    <Ionicons name="close-circle-outline" size={12} color="#EF4444" style={{ marginRight: 4 }} />
+                    <Text style={[styles.rescheduleButtonText, { color: '#EF4444' }]}>Cancel</Text>
+                  </TouchableOpacity>
+                )}
+
+                {isUpcoming && (
+                  <TouchableOpacity 
                     style={styles.viewDetailsButton}
                     onPress={() => {
                       setSelectedBookingDetail(booking);
@@ -2394,6 +2621,16 @@ export default function HomeScreen() {
                   >
                     <Ionicons name="calendar-outline" size={12} color="#008B94" style={{ marginRight: 4 }} />
                     <Text style={styles.rescheduleButtonText}>Reschedule</Text>
+                  </TouchableOpacity>
+                )}
+
+                {isUpcoming && (
+                  <TouchableOpacity 
+                    style={[styles.rescheduleButton, { minWidth: 90, backgroundColor: '#FFF5F5', borderColor: '#EF4444' }]}
+                    onPress={() => handleCancelBooking(booking.id, booking.apiId)}
+                  >
+                    <Ionicons name="close-circle-outline" size={12} color="#EF4444" style={{ marginRight: 4 }} />
+                    <Text style={[styles.rescheduleButtonText, { color: '#EF4444' }]}>Cancel</Text>
                   </TouchableOpacity>
                 )}
 
@@ -7414,9 +7651,14 @@ export default function HomeScreen() {
                         { 
                           text: "Find Match", 
                           onPress: () => {
-                            // Find matching worker
-                            const match = POPULAR_WORKERS.find(w => w.category.toLowerCase().includes(cat.name.split(' ')[0].toLowerCase()) || w.category.toLowerCase() === 'all') || POPULAR_WORKERS[0];
-                            handleBookNow(match);
+                            // Find matching database worker
+                            const match = workersList.find(w => w.category.toLowerCase().includes(cat.name.split(' ')[0].toLowerCase())) || null;
+                            if (match) {
+                              handleBookNow(match);
+                            } else {
+                              setSelectedService(cat.name);
+                              setActiveTab('book');
+                            }
                           } 
                         },
                         { text: "Cancel", style: "cancel" }
@@ -7483,7 +7725,43 @@ export default function HomeScreen() {
               
               <TouchableOpacity 
                 style={[styles.modalCloseButton, { flex: 2 }]}
-                onPress={() => {
+                onPress={async () => {
+                  const bookingObj = bookings.find(b => b.id === reschedulingId);
+                  const apiId = bookingObj?.apiId;
+                  
+                  // Format Date to YYYY-MM-DD
+                  let formattedDate = rescheduleDate;
+                  try {
+                    if (rescheduleDate.toLowerCase().includes('today')) {
+                      const d = new Date();
+                      formattedDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                    } else if (rescheduleDate.toLowerCase().includes('tomorrow')) {
+                      const d = new Date();
+                      d.setDate(d.getDate() + 1);
+                      formattedDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                    } else {
+                      const parsed = Date.parse(rescheduleDate);
+                      if (!isNaN(parsed)) {
+                        const d = new Date(parsed);
+                        formattedDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                      }
+                    }
+                  } catch (e) {}
+
+                  // Update Django Backend Database in real time
+                  if (isDjangoOnline() && apiId) {
+                    try {
+                      await apiService.updateBooking(apiId, {
+                        date: formattedDate,
+                        time_slot: rescheduleTime
+                      });
+                      console.log('[API] Booking rescheduled on Django backend database');
+                    } catch (err) {
+                      console.log('[API] Failed to reschedule booking on backend:', err);
+                    }
+                  }
+
+                  // Update local state
                   setBookings(bookings.map(b => {
                     if (b.id === reschedulingId) {
                       return { ...b, date: rescheduleDate, time: rescheduleTime };
@@ -8059,6 +8337,8 @@ export default function HomeScreen() {
           console.log('Worker declined job');
         }}
       />
+
+      {renderAllWorkersModal()}
     </View>
   );
 }
