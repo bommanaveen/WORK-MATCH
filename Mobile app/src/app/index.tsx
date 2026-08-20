@@ -1863,6 +1863,167 @@ export default function HomeScreen() {
     }
   };
 
+  const handleSearchAndNavigate = (query: string) => {
+    const q = query.toLowerCase().trim();
+    if (!q) return;
+
+    // Match query to one of the CATEGORIES
+    const matchedCategory = CATEGORIES.find(c => {
+      if (c.name === 'More Services') return false;
+      const cName = c.name.toLowerCase();
+      return cName.includes(q) || q.includes(cName) ||
+             (q.includes('electr') && cName.includes('electr')) ||
+             (q.includes('plumb') && cName.includes('plumb')) ||
+             (q.includes('carp') && cName.includes('carp')) ||
+             (q.includes('ac') && cName.includes('ac')) ||
+             (q.includes('driv') && cName.includes('driv')) ||
+             (q.includes('clean') && cName.includes('clean')) ||
+             (q.includes('paint') && cName.includes('paint')) ||
+             (q.includes('appliance') && cName.includes('appliance'));
+    });
+
+    if (matchedCategory) {
+      setSelectedService(matchedCategory.name);
+      setBookingMode('quick');
+      setActiveTab('book');
+    } else {
+      // If no exact category matched, fallback to custom job booking with the query as title
+      setSelectedService(query);
+      setBookingMode('custom');
+      setCustomJobTitle(query);
+      setActiveTab('book');
+    }
+  };
+
+  const renderPromoBanners = () => {
+    const banners = [
+      {
+        id: 'p1',
+        title: 'AC Repair & Service',
+        subtitle: 'Beat the heat with expert maintenance',
+        tag: 'SPECIAL OFFER',
+        discount: 'Flat ₹150 Off',
+        color: ['#008B94', '#00B4C1'],
+        image: require('@/assets/images/worker_ac.png'),
+        service: 'AC Repair'
+      },
+      {
+        id: 'p2',
+        title: 'Professional Plumbing',
+        subtitle: 'Leakage repairs & installations',
+        tag: 'TRUSTED EXPERTS',
+        discount: 'Starting @ ₹99',
+        color: ['#1E3A8A', '#3B82F6'],
+        image: require('@/assets/images/worker_plumber.png'),
+        service: 'Plumber'
+      },
+      {
+        id: 'p3',
+        title: 'Expert Electricians',
+        subtitle: 'Safe & certified household wiring',
+        tag: 'SAFETY FIRST',
+        discount: 'Fast 30-min response',
+        color: ['#D97706', '#F59E0B'],
+        image: require('@/assets/images/worker_electrician.png'),
+        service: 'Electrician'
+      },
+      {
+        id: 'p4',
+        title: 'Custom Carpentry Work',
+        subtitle: 'Furniture repair & installations',
+        tag: 'PREMIUM QUALITY',
+        discount: 'Up to 20% Off',
+        color: ['#78350F', '#B45309'],
+        image: require('@/assets/images/worker_carpenter.png'),
+        service: 'Carpenter'
+      },
+      {
+        id: 'p5',
+        title: 'Professional Painting',
+        subtitle: 'Fresh look for your home walls',
+        tag: 'BEST PRICE',
+        discount: 'Free consultation',
+        color: ['#065F46', '#10B981'],
+        image: require('@/assets/images/worker_painter.png'),
+        service: 'Painter'
+      }
+    ];
+
+    return (
+      <View style={{ marginHorizontal: 16, marginTop: 15, marginBottom: 25 }}>
+        <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#111', marginBottom: 12 }}>Special Offers & Services</Text>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 12, paddingBottom: 5 }}
+        >
+          {banners.map((b) => (
+            <TouchableOpacity
+              key={b.id}
+              style={{
+                width: 290,
+                height: 140,
+                borderRadius: 16,
+                overflow: 'hidden',
+                position: 'relative',
+              }}
+              onPress={() => {
+                setSelectedService(b.service);
+                setBookingMode('quick');
+                setActiveTab('book');
+              }}
+            >
+              <LinearGradient
+                colors={b.color as any}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={{
+                  flex: 1,
+                  padding: 16,
+                  justifyContent: 'space-between',
+                }}
+              >
+                <View style={{ flex: 1, paddingRight: 90 }}>
+                  <View style={{
+                    backgroundColor: 'rgba(255, 255, 255, 0.25)',
+                    paddingHorizontal: 8,
+                    paddingVertical: 3,
+                    borderRadius: 6,
+                    alignSelf: 'flex-start',
+                    marginBottom: 6,
+                  }}>
+                    <Text style={{ fontSize: 9, fontWeight: 'bold', color: '#FFF', letterSpacing: 0.5 }}>{b.tag}</Text>
+                  </View>
+                  <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#FFF', lineHeight: 20 }}>{b.title}</Text>
+                  <Text style={{ fontSize: 11, color: '#E0F2FE', marginTop: 4, lineHeight: 14 }} numberOfLines={2}>{b.subtitle}</Text>
+                </View>
+                
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 'auto' }}>
+                  <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#FFF', backgroundColor: 'rgba(0,0,0,0.15)', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 }}>{b.discount}</Text>
+                  <Text style={{ fontSize: 11, fontWeight: 'bold', color: '#FFF', marginLeft: 10 }}>Book Now &rarr;</Text>
+                </View>
+
+                {/* Banner Absolute Image */}
+                <Image 
+                  source={b.image} 
+                  style={{
+                    position: 'absolute',
+                    right: 10,
+                    bottom: 10,
+                    width: 90,
+                    height: 90,
+                    resizeMode: 'contain',
+                    opacity: 0.95
+                  }}
+                />
+              </LinearGradient>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+      </View>
+    );
+  };
+
   const handleContinueToConfirm = () => {
     // Form Validation Checks
     if (bookingMode === 'quick' && !selectedService) {
@@ -2004,7 +2165,28 @@ export default function HomeScreen() {
       const q = workersSearchQuery.toLowerCase().trim();
       const cat = selectedFilterCategory.toLowerCase().trim();
       
-      const matchesSearch = !q || w.name.toLowerCase().includes(q) || w.category.toLowerCase().includes(q);
+      let matchesSearch = false;
+      if (!q) {
+        matchesSearch = true;
+      } else {
+        const name = w.name.toLowerCase();
+        const wc = w.category.toLowerCase();
+        if (name.includes(q) || wc.includes(q) || q.includes(wc)) {
+          matchesSearch = true;
+        } else if (
+          (q.includes('electr') && wc.includes('electr')) ||
+          (q.includes('plumb') && wc.includes('plumb')) ||
+          (q.includes('carp') && wc.includes('carp')) ||
+          (q.includes('ac') && wc.includes('ac')) ||
+          (q.includes('driv') && wc.includes('driv')) ||
+          (q.includes('clean') && wc.includes('clean')) ||
+          (q.includes('paint') && wc.includes('paint')) ||
+          (q.includes('appliance') && wc.includes('appliance'))
+        ) {
+          matchesSearch = true;
+        }
+      }
+
       const matchesCategory = !cat || w.category.toLowerCase().includes(cat) || 
                               (cat.includes('electr') && w.category.toLowerCase().includes('electr')) ||
                               (cat.includes('plumb') && w.category.toLowerCase().includes('plumb')) ||
@@ -2209,15 +2391,19 @@ export default function HomeScreen() {
 
             {/* Search Input Row */}
             <View style={styles.searchRow}>
-              <Ionicons name="search-outline" size={20} color="#888" style={styles.searchIcon} />
               <TextInput
-                style={styles.searchInput}
+                style={[styles.searchInput, { paddingLeft: 4 }]}
                 placeholder="Search services (e.g. Plumber, Electrician)"
                 placeholderTextColor="#999"
                 value={searchQuery}
                 onChangeText={setSearchQuery}
+                onSubmitEditing={() => handleSearchAndNavigate(searchQuery)}
+                returnKeyType="search"
               />
-              <TouchableOpacity style={styles.searchButton}>
+              <TouchableOpacity 
+                style={styles.searchButton}
+                onPress={() => handleSearchAndNavigate(searchQuery)}
+              >
                 <Ionicons name="search" size={18} color="#FFF" />
               </TouchableOpacity>
             </View>
@@ -2268,100 +2454,83 @@ export default function HomeScreen() {
           })}
         </ScrollView>
 
-        {/* Popular Near You Section */}
-        <View style={styles.sectionHeaderRow}>
-          <Text style={styles.sectionTitle}>Popular Near You</Text>
-          <TouchableOpacity onPress={() => setAllWorkersModalVisible(true)}>
-            <Text style={styles.seeAllText}>See all <Ionicons name="chevron-forward" size={12} color="#008B94" /></Text>
-          </TouchableOpacity>
-        </View>
+        {/* Special Offers & Services Promo Banners */}
+        {renderPromoBanners()}
 
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.popularWorkersScroll}
-        >
-          {(() => {
-            const filtered = workersList.filter(worker => {
-              const q = searchQuery.toLowerCase().trim();
-              if (!q) return true;
+        {(() => {
+          const filtered = workersList.filter(worker => {
+            const q = searchQuery.toLowerCase().trim();
+            if (!q) return true;
 
-              // Match name
-              if (worker.name.toLowerCase().includes(q)) return true;
+            // Match name
+            if (worker.name.toLowerCase().includes(q)) return true;
 
-              // Match category with helper mapping
-              const wc = worker.category.toLowerCase();
-              if (wc.includes(q) || q.includes(wc)) return true;
-              if (q.includes('electr') && wc.includes('electr')) return true;
-              if (q.includes('plumb') && wc.includes('plumb')) return true;
-              if (q.includes('carp') && wc.includes('carp')) return true;
-              if (q.includes('ac') && wc.includes('ac')) return true;
-              if (q.includes('appliance') && wc.includes('appliance')) return true;
-              if (q.includes('driv') && wc.includes('driv')) return true;
-              
-              return false;
-            });
+            // Match category with helper mapping
+            const wc = worker.category.toLowerCase();
+            if (wc.includes(q) || q.includes(wc)) return true;
+            if (q.includes('electr') && wc.includes('electr')) return true;
+            if (q.includes('plumb') && wc.includes('plumb')) return true;
+            if (q.includes('carp') && wc.includes('carp')) return true;
+            if (q.includes('ac') && wc.includes('ac')) return true;
+            if (q.includes('appliance') && wc.includes('appliance')) return true;
+            if (q.includes('driv') && wc.includes('driv')) return true;
+            
+            return false;
+          });
 
-            const displayList = filtered;
+          const displayList = filtered.slice(0, 5);
 
-            if (displayList.length === 0) {
-              return (
-                <TouchableOpacity 
-                  style={{
-                    backgroundColor: '#F8F9FA',
-                    borderWidth: 1.5,
-                    borderColor: '#EBF0F5',
-                    borderRadius: 12,
-                    borderStyle: 'dashed',
-                    padding: 20,
-                    width: width - 32,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    height: 120,
-                  }}
-                  onPress={() => {
-                    setSelectedService(searchQuery);
-                    setActiveTab('book');
-                  }}
+          if (displayList.length > 0) {
+            return (
+              <View>
+                {/* Verified Workers Online Section */}
+                <View style={styles.sectionHeaderRow}>
+                  <Text style={styles.sectionTitle}>Verified Workers Online</Text>
+                  <TouchableOpacity onPress={() => setAllWorkersModalVisible(true)}>
+                    <Text style={styles.seeAllText}>See all <Ionicons name="chevron-forward" size={12} color="#008B94" /></Text>
+                  </TouchableOpacity>
+                </View>
+
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.popularWorkersScroll}
                 >
-                  <Ionicons name="construct-outline" size={28} color="#008B94" style={{ marginBottom: 6 }} />
-                  <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#333' }}>No {searchQuery}s Online</Text>
-                  <Text style={{ fontSize: 10, color: '#777', marginTop: 2, textAlign: 'center' }}>
-                    Tap here to post a custom job and request a {searchQuery}!
-                  </Text>
-                </TouchableOpacity>
-              );
-            }
+                  {displayList.map((worker) => (
+                    <View key={worker.id} style={styles.workerCard}>
+                      <View style={styles.workerImageWrapper}>
+                        <Image source={worker.image} style={styles.workerImage} />
+                        <View style={styles.ratingBadge}>
+                          <Ionicons name="star" size={12} color="#FFD700" />
+                          <Text style={styles.ratingText}>{worker.rating}</Text>
+                        </View>
+                      </View>
+                      
+                      <View style={styles.workerInfo}>
+                        <Text style={styles.workerName}>{worker.name}</Text>
+                        <Text style={styles.workerCategory}>{worker.category}</Text>
+                        <View style={styles.distanceRow}>
+                          <Ionicons name="location-outline" size={12} color="#888" />
+                          <Text style={styles.distanceText}>{worker.distance}</Text>
+                        </View>
+                      </View>
 
-            return displayList.map((worker) => (
-            <View key={worker.id} style={styles.workerCard}>
-              <View style={styles.workerImageWrapper}>
-                <Image source={worker.image} style={styles.workerImage} />
-                <View style={styles.ratingBadge}>
-                  <Ionicons name="star" size={12} color="#FFD700" />
-                  <Text style={styles.ratingText}>{worker.rating}</Text>
-                </View>
+                      <TouchableOpacity 
+                        style={styles.bookNowButton}
+                        onPress={() => handleBookNow(worker)}
+                      >
+                        <Text style={styles.bookNowText}>Book Now</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ))}
+                </ScrollView>
               </View>
-              
-              <View style={styles.workerInfo}>
-                <Text style={styles.workerName}>{worker.name}</Text>
-                <Text style={styles.workerCategory}>{worker.category}</Text>
-                <View style={styles.distanceRow}>
-                  <Ionicons name="location-outline" size={12} color="#888" />
-                  <Text style={styles.distanceText}>{worker.distance}</Text>
-                </View>
-              </View>
+            );
+          }
+          return null;
+        })()}
 
-              <TouchableOpacity 
-                style={styles.bookNowButton}
-                onPress={() => handleBookNow(worker)}
-              >
-                <Text style={styles.bookNowText}>Book Now</Text>
-              </TouchableOpacity>
-            </View>
-          ));
-          })()}
-        </ScrollView>
+
 
         {/* Emergency Section Banner */}
         <TouchableOpacity 

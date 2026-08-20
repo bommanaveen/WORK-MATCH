@@ -29,11 +29,20 @@ class WorkerProfileSerializer(serializers.ModelSerializer):
     user_email = serializers.ReadOnlyField(source='user.email')
     user_image = serializers.ImageField(source='user.profile_image', read_only=True)
     skills = WorkerSkillSerializer(source='worker_skills', many=True, read_only=True)
+    category_name = serializers.SerializerMethodField()
 
     class Meta:
         model = WorkerProfile
         fields = '__all__'
         read_only_fields = ['user', 'rating', 'total_reviews', 'created_at']
+
+    def get_category_name(self, obj):
+        if obj.skills_summary:
+            return obj.skills_summary
+        first_skill = obj.worker_skills.select_related('skill__category').first()
+        if first_skill:
+            return first_skill.skill.category.name
+        return 'Electrician'
 
 
 class WorkerProfileUpdateSerializer(serializers.ModelSerializer):
